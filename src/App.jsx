@@ -370,70 +370,167 @@ function Placeholder({ title }) {
   );
 }
 
-const TRAIL_LIFE = 450; // ms a point of the trail stays visible
+const FLOATER_COLORS = ["211, 60, 102", "255, 122, 165", "236, 90, 140"];
+const FLOATER_REACH = 130; // how close the cursor gets before they move, px
+const FLOATER_PUSH = 70; // furthest a floater is nudged, px
+const TEXT_HALF = 300; // half the text column's width
+const TEXT_FADE = 110; // px over which floaters brighten beside the text
+const TEXT_DIM = 0.45; // how strong floaters are behind the text, 0 to 1
 
-function CursorTrail() {
+// A round speck of light with a blurry edge.
+function makeSpeck(rgb) {
+  const speck = document.createElement("canvas");
+  speck.width = speck.height = 128;
+  const ctx = speck.getContext("2d");
+  const fade = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  fade.addColorStop(0, `rgba(${rgb}, 1)`);
+  fade.addColorStop(0.3, `rgba(${rgb}, 0.65)`);
+  fade.addColorStop(0.65, `rgba(${rgb}, 0.18)`);
+  fade.addColorStop(1, `rgba(${rgb}, 0)`);
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, 128, 128);
+  return speck;
+}
+
+// Soft specks of pink light that drift up the page and ease away from the
+// cursor. They dim behind the text so it stays easy to read.
+function Floaters() {
   const ref = useRef(null);
 
   useEffect(() => {
     const canvas = ref.current;
-    const canHover = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!canvas || !canHover || reducedMotion) return;
-
     const ctx = canvas.getContext("2d");
-    let points = [];
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const specks = FLOATER_COLORS.map(makeSpeck);
+    const cursor = { x: 0, y: 0, on: false };
+    let w = window.innerWidth;
+    let h = window.innerHeight;
+    let time = 0;
+    let last = 0;
     let frame = 0;
+
+    const count = w < 800 ? 20 : 64;
+    const floaters = Array.from({ length: count }, (_, i) => {
+      // Mostly small specks, with a few large faint ones that look further away.
+      const size = Math.random() ** 2.2;
+      return {
+        // Golden ratio steps spread them evenly without looking like a grid.
+        across: (i * 0.618 + Math.random() * 0.12) % 1,
+        y: ((i + Math.random()) / count) * h,
+        r: 5 + size * 30,
+        alpha: 0.6 - size * 0.38,
+        rise: 5 + Math.random() * 9,
+        phase: Math.random() * Math.PI * 2,
+        speck: specks[i % specks.length],
+        nudgeX: 0,
+        nudgeY: 0,
+      };
+    });
+
+    const place = (f) => ({
+      x: f.across * w + Math.sin(time * 0.25 + f.phase) * 22,
+      y: f.y + Math.sin(time * 0.33 + f.phase * 2) * 10,
+    });
+
+    const step = (dt) => {
+      time += dt;
+      const ease = 1 - Math.exp(-2.2 * dt);
+      for (const f of floaters) {
+        f.y -= f.rise * dt;
+        // Start again below the page once it is well out of sight.
+        if (f.y < -FLOATER_PUSH - 50) f.y = h + 50;
+
+        const { x, y } = place(f);
+        const ox = x - cursor.x;
+        const oy = y - cursor.y;
+        const dist = Math.hypot(ox, oy) || 1;
+        const push = cursor.on
+          ? Math.exp(-((dist / FLOATER_REACH) ** 2)) *
+            FLOATER_PUSH *
+            Math.min(dist / 30, 1)
+          : 0;
+        f.nudgeX += ((ox / dist) * push - f.nudgeX) * ease;
+        f.nudgeY += ((oy / dist) * push - f.nudgeY) * ease;
+      }
+    };
+
+    const draw = () => {
+      ctx.clearRect(0, 0, w, h);
+      for (const f of floaters) {
+        const spot = place(f);
+        const x = spot.x + f.nudgeX;
+        const y = spot.y + f.nudgeY;
+        const beside = (Math.abs(x - w / 2) - f.r - TEXT_HALF) / TEXT_FADE;
+        const visible = TEXT_DIM + (1 - TEXT_DIM) * Math.min(Math.max(beside, 0), 1);
+        const twinkle = 0.8 + 0.2 * Math.sin(time * 0.6 + f.phase * 3);
+        ctx.globalAlpha = visible * twinkle * f.alpha;
+        ctx.drawImage(f.speck, x - f.r, y - f.r, f.r * 2, f.r * 2);
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const tick = (now) => {
+      step(Math.min(Math.max(now - last, 0) / 1000, 0.05));
+      last = now;
+      draw();
+      frame = requestAnimationFrame(tick);
+    };
+
+    const start = () => {
+      cancelAnimationFrame(frame);
+      if (still.matches) {
+        draw();
+        return;
+      }
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    };
 
     const resize = () => {
       const dpr = window.devicePixelRatio || 1;
-      canvas.width = window.innerWidth * dpr;
-      canvas.height = window.innerHeight * dpr;
+      const scaleY = window.innerHeight / h;
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-
-    const draw = () => {
-      const now = performance.now();
-      points = points.filter((p) => now - p.t < TRAIL_LIFE);
-      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      ctx.lineCap = "butt";
-      ctx.shadowColor = "rgba(211, 60, 102, 0.6)";
-      ctx.shadowBlur = 8;
-
-      // Each segment runs midpoint to midpoint so the curve stays smooth
-      // while its width and opacity taper with age.
-      for (let i = 1; i < points.length - 1; i++) {
-        const prev = points[i - 1];
-        const cur = points[i];
-        const next = points[i + 1];
-        const life = 1 - (now - cur.t) / TRAIL_LIFE;
-        ctx.beginPath();
-        ctx.moveTo((prev.x + cur.x) / 2, (prev.y + cur.y) / 2);
-        ctx.quadraticCurveTo(cur.x, cur.y, (cur.x + next.x) / 2, (cur.y + next.y) / 2);
-        ctx.lineWidth = 0.5 + life * 2.5;
-        ctx.strokeStyle = `rgba(211, 60, 102, ${life * 0.75})`;
-        ctx.stroke();
-      }
-
-      frame = points.length ? requestAnimationFrame(draw) : 0;
+      for (const f of floaters) f.y *= scaleY;
+      draw();
     };
 
     const handleMove = (e) => {
-      points.push({ x: e.clientX, y: e.clientY, t: performance.now() });
-      if (!frame) frame = requestAnimationFrame(draw);
+      cursor.x = e.clientX;
+      cursor.y = e.clientY;
+      cursor.on = true;
+    };
+    const handleLeave = () => {
+      cursor.on = false;
+    };
+    const handleUp = (e) => {
+      if (e.pointerType === "touch") handleLeave();
     };
 
+    resize();
+    start();
+    const root = document.documentElement;
     window.addEventListener("pointermove", handleMove);
+    window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointercancel", handleLeave);
+    root.addEventListener("pointerleave", handleLeave);
     window.addEventListener("resize", resize);
+    still.addEventListener("change", start);
     return () => {
       window.removeEventListener("pointermove", handleMove);
+      window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointercancel", handleLeave);
+      root.removeEventListener("pointerleave", handleLeave);
       window.removeEventListener("resize", resize);
+      still.removeEventListener("change", start);
       cancelAnimationFrame(frame);
     };
   }, []);
 
-  return <canvas ref={ref} className="cursor-trail" aria-hidden="true" />;
+  return <canvas ref={ref} className="floaters" aria-hidden="true" />;
 }
 
 export default function App() {
@@ -487,7 +584,7 @@ export default function App() {
   return (
     <div className={`site${isDark ? " dark" : ""}`}>
       <style>{css}</style>
-      <CursorTrail />
+      <Floaters />
       <button
         type="button"
         className="theme-toggle"
@@ -563,7 +660,8 @@ const css = `
     background: #121212;
   }
 
-  .site .cursor-trail {
+  .site .floaters {
+    opacity: 0.75;
     position: fixed;
     inset: 0;
     z-index: 0;
