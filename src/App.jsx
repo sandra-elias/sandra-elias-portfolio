@@ -135,14 +135,15 @@ const SITE = {
             "Not feeling it? “Spin again” never repeats a restaurant.",
           ],
         },
-        {
-          title: "Decisions",
-          items: [
-            { lead: "One input box, no country picker.", text: "US and Canadian codes look different, so the app works out the country from the format. That’s one less step before the first spin." },
-            { lead: "No ratings, on purpose.", text: "The goal is to stop comparing options, so I chose free open data over a paid source with ratings." },
-            { lead: "Privacy by default.", text: "Your location is rounded to about 100 m before it leaves your device." },
-          ],
-        },
+        // Hidden for now. Uncomment to show the Decisions section again.
+        // {
+        //   title: "Decisions",
+        //   items: [
+        //     { lead: "One input box, no country picker.", text: "US and Canadian codes look different, so the app works out the country from the format. That’s one less step before the first spin." },
+        //     { lead: "No ratings, on purpose.", text: "The goal is to stop comparing options, so I chose free open data over a paid source with ratings." },
+        //     { lead: "Privacy by default.", text: "Your location is rounded to about 100 m before it leaves your device." },
+        //   ],
+        // },
       ],
     },
   ],
