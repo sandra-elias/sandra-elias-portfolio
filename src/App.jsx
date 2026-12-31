@@ -44,9 +44,9 @@ const SITE = {
       " student at the University of Waterloo interested in product, operations, & data.",
   },
   current: {
-    before: "Technical Program Manager Intern at ",
+    before: "Previously a Technical Program Manager Intern at ",
     link: { label: "Tesla", href: "https://www.tesla.com/" },
-    after: ", working across product and fleet data for Semi Engineering.",
+    after: ", where I worked across product and fleet data for Semi Engineering.",
   },
   personal: {
     before:
@@ -65,7 +65,7 @@ const SITE = {
       logo: "/logos/tesla_logo.jpeg",
       role: "Technical Program Management Intern",
       dates: "Sep 2026 - Dec 2026",
-      description: "Building programs and products for Tesla Semi Engineering.",
+      description: "Built demand models and KPI dashboards to plan Tesla Semi's service network.",
     },
     {
       company: "League",
@@ -74,16 +74,16 @@ const SITE = {
       role: "Technical Project Management Intern",
       location: "Toronto, ON",
       dates: "Jan 2026 - Apr 2026",
-      description: "Delivered digital health products for Canada’s largest insurer.",
+      description: "Launched digital health programs reaching 200K+ users for Canada’s largest insurer.",
     },
     {
       company: "Eclipse Automation",
       companyUrl: "https://www.eclipseautomation.com/",
       logo: "/logos/eclipse_logo.jpeg",
-      role: "Business Development Analyst Intern",
+      role: "Business Analyst Intern",
       location: "Cambridge, ON",
       dates: "May 2025 - Aug 2025",
-      description: "Led business development for industrial automation.",
+      description: "Turned quote and client data into new sales opportunities for industrial automation.",
     },
   ],
   projects: [
